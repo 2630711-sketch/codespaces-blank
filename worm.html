@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>지렁이 키우기</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #111827;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --success: #22c55e;
+      --danger: #f87171;
+      --cell: #1e293b;
+      --worm: #7dd3fc;
+      --food: #4ade80;
+      --rock: #64748b;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      background: radial-gradient(circle at top, rgba(56, 189, 248, 0.15), transparent 30%),
+                  linear-gradient(180deg, #020617 0%, #0f172a 100%);
+      color: var(--text);
+    }
+
+    .board-shell {
+      width: min(960px, 100%);
+      display: grid;
+      grid-template-columns: 360px 240px;
+      gap: 24px;
+    }
+
+    .panel,
+    .side {
+      background: var(--card);
+      border-radius: 24px;
+      box-shadow: 0 24px 80px rgba(15, 23, 42, 0.35);
+      padding: 24px;
+    }
+
+    .panel {
+      display: grid;
+      gap: 16px;
+      justify-items: center;
+    }
+
+    canvas {
+      border-radius: 20px;
+      background: #0f172a;
+      box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.12);
+    }
+
+    .stats {
+      width: 100%;
+      display: grid;
+      gap: 12px;
+    }
+
+    .stat-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(148, 163, 184, 0.08);
+      color: var(--text);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .stat-card strong {
+      font-size: 1.25rem;
+    }
+
+    .side h1 {
+      margin: 0 0 10px;
+      font-size: 1.8rem;
+    }
+
+    .side p {
+      margin: 0 0 20px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .buttons {
+      display: grid;
+      gap: 12px;
+    }
+
+    .button {
+      border: none;
+      border-radius: 999px;
+      padding: 14px 18px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+      color: var(--text);
+      background: rgba(59, 130, 246, 0.18);
+    }
+
+    .button:hover {
+      transform: translateY(-1px);
+    }
+
+    .button.primary {
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      color: #fff;
+    }
+
+    .button.danger {
+      background: linear-gradient(135deg, #f87171, #fb7185);
+      color: #fff;
+    }
+
+    .instructions {
+      display: grid;
+      gap: 10px;
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(148, 163, 184, 0.08);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .instructions h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .instructions ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .legend {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(148, 163, 184, 0.08);
+      color: var(--text);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .legend-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-worm { background: var(--worm); }
+    .dot-food { background: var(--food); }
+    .dot-rock { background: var(--rock); }
+
+    @media (max-width: 760px) {
+      .board-shell {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="board-shell">
+    <section class="panel">
+      <canvas id="gameCanvas" width="288" height="432" aria-label="지렁이 게임판"></canvas>
+      <div class="stats">
+        <div class="stat-card"><span>길이</span><strong id="lengthValue">3</strong></div>
+        <div class="stat-card"><span>점수</span><strong id="scoreValue">0</strong></div>
+        <div class="stat-card"><span>레벨</span><strong id="levelValue">1</strong></div>
+        <div class="stat-card"><span>상태</span><strong id="stateValue">준비</strong></div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <h1>지렁이 키우기</h1>
+      <p>지렁이를 먹이를 먹여 더 크게 키워보세요. 장애물을 피하고, 빨간 먹이로 길이를 늘리면 점수가 올라갑니다.</p>
+
+      <div class="buttons">
+        <button class="button primary" id="startBtn">새 게임</button>
+        <button class="button" id="pauseBtn">일시정지</button>
+        <button class="button danger" id="resetBtn">초기화</button>
+      </div>
+
+      <div class="instructions">
+        <h2>조작</h2>
+        <ul>
+          <li>← / → : 좌우 이동</li>
+          <li>↑ : 위로 이동</li>
+          <li>↓ : 아래로 이동</li>
+          <li>Space : 먹이 자동 탐색 켜기/끄기</li>
+        </ul>
+      </div>
+
+      <div class="legend">
+        <div class="legend-item"><span class="legend-dot dot-worm"></span>지렁이</div>
+        <div class="legend-item"><span class="legend-dot dot-food"></span>먹이</div>
+        <div class="legend-item"><span class="legend-dot dot-rock"></span>돌</div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const cellSize = 24;
+    const cols = 12;
+    const rows = 18;
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const lengthValue = document.getElementById('lengthValue');
+    const scoreValue = document.getElementById('scoreValue');
+    const levelValue = document.getElementById('levelValue');
+    const stateValue = document.getElementById('stateValue');
+
+    const colors = {
+      background: '#0f172a',
+      grid: '#1e293b',
+      worm: '#7dd3fc',
+      head: '#38bdf8',
+      food: '#4ade80',
+      rock: '#64748b',
+    };
+
+    const directions = {
+      ArrowLeft: { x: -1, y: 0 },
+      ArrowRight: { x: 1, y: 0 },
+      ArrowUp: { x: 0, y: -1 },
+      ArrowDown: { x: 0, y: 1 },
+    };
+
+    let worm = [];
+    let direction = directions.ArrowRight;
+    let nextDirection = direction;
+    let foods = [];
+    let rocks = [];
+    let score = 0;
+    let level = 1;
+    let speed = 250;
+    let gameState = '준비';
+    let intervalId = null;
+    let autoSeek = false;
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function resetGame() {
+      clearInterval(intervalId);
+      worm = [
+        { x: 4, y: 8 },
+        { x: 3, y: 8 },
+        { x: 2, y: 8 },
+      ];
+      direction = directions.ArrowRight;
+      nextDirection = direction;
+      foods = [];
+      rocks = [];
+      score = 0;
+      level = 1;
+      speed = 250;
+      gameState = '준비';
+      autoSeek = false;
+      spawnFood();
+      spawnFood();
+      spawnRocks(4);
+      updateStatus();
+      render();
+    }
+
+    function updateStatus() {
+      lengthValue.textContent = worm.length;
+      scoreValue.textContent = score;
+      levelValue.textContent = level;
+      stateValue.textContent = gameState;
+    }
+
+    function drawCell(x, y, color, radius = 6) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + cellSize - radius, y);
+      ctx.quadraticCurveTo(x + cellSize, y, x + cellSize, y + radius);
+      ctx.lineTo(x + cellSize, y + cellSize - radius);
+      ctx.quadraticCurveTo(x + cellSize, y + cellSize, x + cellSize - radius, y + cellSize);
+      ctx.lineTo(x + radius, y + cellSize);
+      ctx.quadraticCurveTo(x, y + cellSize, x, y + cellSize - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function render() {
+      ctx.fillStyle = colors.background;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = colors.grid;
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= cols; i += 1) {
+        ctx.beginPath();
+        ctx.moveTo(i * cellSize, 0);
+        ctx.lineTo(i * cellSize, rows * cellSize);
+        ctx.stroke();
+      }
+      for (let i = 0; i <= rows; i += 1) {
+        ctx.beginPath();
+        ctx.moveTo(0, i * cellSize);
+        ctx.lineTo(cols * cellSize, i * cellSize);
+        ctx.stroke();
+      }
+
+      rocks.forEach(({ x, y }) => drawCell(x * cellSize, y * cellSize, colors.rock));
+      foods.forEach(({ x, y }) => drawCell(x * cellSize, y * cellSize, colors.food));
+
+      worm.forEach((segment, index) => {
+        const x = segment.x * cellSize;
+        const y = segment.y * cellSize;
+        drawCell(x, y, index === 0 ? colors.head : colors.worm, index === 0 ? 8 : 6);
+      });
+    }
+
+    function positionOccupied(x, y) {
+      return worm.some(seg => seg.x === x && seg.y === y) || foods.some(item => item.x === x && item.y === y) || rocks.some(item => item.x === x && item.y === y);
+    }
+
+    function spawnFood() {
+      if (foods.length >= 3) return;
+      let x, y;
+      do {
+        x = Math.floor(Math.random() * cols);
+        y = Math.floor(Math.random() * rows);
+      } while (positionOccupied(x, y));
+      foods.push({ x, y });
+    }
+
+    function spawnRocks(count) {
+      rocks = rocks.slice(0, 2);
+      for (let i = 0; i < count; i += 1) {
+        let x, y;
+        do {
+          x = Math.floor(Math.random() * cols);
+          y = Math.floor(Math.random() * rows);
+        } while (positionOccupied(x, y));
+        rocks.push({ x, y });
+      }
+    }
+
+    function getHead() {
+      return worm[0];
+    }
+
+    function nextHeadPosition(dir) {
+      const head = getHead();
+      return { x: head.x + dir.x, y: head.y + dir.y };
+    }
+
+    function outOfBounds(pos) {
+      return pos.x < 0 || pos.x >= cols || pos.y < 0 || pos.y >= rows;
+    }
+
+    function collision(pos) {
+      return worm.slice(1).some(seg => seg.x === pos.x && seg.y === pos.y) || rocks.some(rock => rock.x === pos.x && rock.y === pos.y);
+    }
+
+    function feedWorm() {
+      const target = foods.find(food => food.x === getHead().x && food.y === getHead().y);
+      if (!target) return false;
+      foods = foods.filter(food => food !== target);
+      score += 10;
+      if (worm.length % 3 === 0) {
+        score += 5;
+      }
+      if (foods.length < 3) {
+        spawnFood();
+      }
+      if (score % 50 === 0) {
+        level += 1;
+        speed = Math.max(100, speed - 25);
+        spawnRocks(1);
+        clearInterval(intervalId);
+        intervalId = setInterval(step, speed);
+      }
+      return true;
+    }
+
+    function step() {
+      if (gameState !== '플레이 중') return;
+      if (autoSeek) {
+        autoNavigate();
+      }
+      direction = nextDirection;
+      const head = nextHeadPosition(direction);
+      if (outOfBounds(head) || collision(head)) {
+        endGame();
+        return;
+      }
+      worm.unshift(head);
+      if (!feedWorm()) {
+        worm.pop();
+      }
+      updateStatus();
+      render();
+    }
+
+    function endGame() {
+      gameState = '게임 오버';
+      clearInterval(intervalId);
+      updateStatus();
+    }
+
+    function startGame() {
+      if (gameState === '준비' || gameState === '게임 오버') {
+        gameState = '플레이 중';
+        updateStatus();
+        clearInterval(intervalId);
+        intervalId = setInterval(step, speed);
+      }
+    }
+
+    function togglePause() {
+      if (gameState === '플레이 중') {
+        gameState = '일시정지';
+        clearInterval(intervalId);
+      } else if (gameState === '일시정지') {
+        gameState = '플레이 중';
+        intervalId = setInterval(step, speed);
+      }
+      updateStatus();
+    }
+
+    function autoNavigate() {
+      const head = getHead();
+      const closestFood = foods.reduce((best, food) => {
+        const dist = Math.abs(food.x - head.x) + Math.abs(food.y - head.y);
+        if (!best || dist < best.dist) {
+          return { food, dist };
+        }
+        return best;
+      }, null);
+      if (!closestFood) return;
+      const { food } = closestFood;
+      const dx = food.x - head.x;
+      const dy = food.y - head.y;
+      const preferred = [];
+      if (Math.abs(dx) > Math.abs(dy)) {
+        preferred.push(dx > 0 ? directions.ArrowRight : directions.ArrowLeft);
+        if (dy !== 0) preferred.push(dy > 0 ? directions.ArrowDown : directions.ArrowUp);
+      } else {
+        preferred.push(dy > 0 ? directions.ArrowDown : directions.ArrowUp);
+        if (dx !== 0) preferred.push(dx > 0 ? directions.ArrowRight : directions.ArrowLeft);
+      }
+      preferred.push(...Object.values(directions).filter(dir => !preferred.includes(dir)));
+      for (const dir of preferred) {
+        const nextPos = nextHeadPosition(dir);
+        if (!outOfBounds(nextPos) && !collision(nextPos)) {
+          nextDirection = dir;
+          break;
+        }
+      }
+    }
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === ' ' && gameState === '플레이 중') {
+        autoSeek = !autoSeek;
+        return;
+      }
+      if (directions[event.key]) {
+        const target = directions[event.key];
+        const head = getHead();
+        const back = worm[1];
+        if (!back || head.x + target.x !== back.x || head.y + target.y !== back.y) {
+          nextDirection = target;
+        }
+      }
+      if (event.key === 'p' || event.key === 'P') {
+        if (gameState === '플레이 중' || gameState === '일시정지') {
+          togglePause();
+        }
+      }
+    });
+
+    startBtn.addEventListener('click', () => {
+      startGame();
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      togglePause();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      resetGame();
+    });
+
+    resetGame();
+  </script>
+</body>
+</html>
